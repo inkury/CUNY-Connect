@@ -13,15 +13,16 @@ import { Link } from 'react-router-dom';
  */
 export default function NotFound() {
   return (
-    <main className="mx-auto flex min-h-[50vh] max-w-[560px] flex-col items-center justify-center px-4 text-center">
-      <h1>Page not found</h1>
-      <p className="mt-3">The page you're looking for doesn't exist or has moved.</p>
+    <div className="mx-auto flex min-h-[40vh] max-w-[560px] flex-col items-center justify-center text-center">
+      <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-primary">Error 404</p>
+      <h1 className="mt-2">Page not found</h1>
+      <p className="mt-3 text-[15px]/[22px]">The page you're looking for doesn't exist or has moved.</p>
       <Link
         to="/"
-        className="mt-6 rounded-[11px] bg-primary px-5 py-3 font-bold text-white hover:bg-primary-dark hover:text-white"
+        className="mt-6 flex h-[42px] items-center rounded-[10px] bg-primary px-5 text-[15px] font-bold text-white shadow-md shadow-primary/25 hover:bg-primary-dark hover:text-white"
       >
         Back to the feed
       </Link>
-    </main>
+    </div>
   );
 }
