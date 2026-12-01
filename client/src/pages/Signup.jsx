@@ -10,10 +10,15 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { CAMPUSES } from '../constants.js';
+import AuthLayout from '../components/AuthLayout.jsx';
+import FormError from '../components/FormError.jsx';
 
 const inputClass =
-  'mt-1 w-full rounded-[10px] border border-border bg-white px-3 py-2.5 text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary-50';
-const labelClass = 'text-[14px] font-medium text-slate-600';
+  'mt-1.5 h-[42px] w-full rounded-[10px] border border-border bg-white px-3.5 text-[15px] text-ink placeholder:text-slate/70 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary-50';
+const labelClass = 'text-[13px] font-bold text-slate-600';
+const buttonClass =
+  'h-[42px] w-full cursor-pointer rounded-[10px] bg-primary text-[15px] font-bold text-white shadow-md shadow-primary/25 transition-colors hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-60';
+
 
 /**
  * Renders the signup form.
@@ -27,9 +32,8 @@ export default function Signup() {
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [campus, setCampus] = useState('');
   const [password, setPassword] = useState('');
-  const [confirm, setConfirm] = useState('');
+  const [campus, setCampus] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -46,10 +50,6 @@ export default function Signup() {
       setError('Password must be at least 8 characters.');
       return;
     }
-    if (password !== confirm) {
-      setError('Passwords do not match.');
-      return;
-    }
 
     setSubmitting(true);
     try {
@@ -63,64 +63,47 @@ export default function Signup() {
   }
 
   return (
-    <main className="min-h-screen md:grid md:grid-cols-2">
-      <section className="bg-primary px-6 py-8 text-white md:flex md:flex-col md:justify-center md:px-16">
-        <p className="font-heading text-[20px] font-extrabold">CUNY Connect</p>
-        <h1 className="mt-3 text-white md:mt-6">Join your campus community</h1>
-        <p className="mt-3 hidden text-white/80 md:block">
-          Create an account to save events and follow the clubs you care about.
-        </p>
-      </section>
+    <AuthLayout
+      eyebrow="Join CUNY Connect"
+      title="Create your account"
+      subtitle="Use your CUNY email so we can verify you're a student."
+    >
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <FormError message={error} />
 
-      <section className="flex items-center justify-center bg-page px-4 py-8 md:px-10">
-        <div className="w-full max-w-[420px] rounded-[16px] border border-border bg-white p-6 md:p-8">
-          <h2>Create your account</h2>
-          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-            <div>
-              <label htmlFor="name" className={labelClass}>Name</label>
-              <input id="name" type="text" value={name} onChange={(e) => setName(e.target.value)} className={inputClass} />
-            </div>
-
-            <div>
-              <label htmlFor="email" className={labelClass}>Email</label>
-              <input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={inputClass} />
-            </div>
-
-            <div>
-              <label htmlFor="campus" className={labelClass}>Campus</label>
-              <select id="campus" value={campus} onChange={(e) => setCampus(e.target.value)} className={inputClass}>
-                <option value="">Select your campus</option>
-                {CAMPUSES.map((c) => (
-                  <option key={c} value={c}>{c}</option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label htmlFor="password" className={labelClass}>Password</label>
-              <input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} className={inputClass} />
-            </div>
-
-            <div>
-              <label htmlFor="confirm" className={labelClass}>Confirm password</label>
-              <input id="confirm" type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} className={inputClass} />
-            </div>
-
-            {error && <p role="alert" className="rounded-[10px] bg-red-50 px-3 py-2 text-[14px] text-red-700">{error}</p>}
-
-            <button
-              type="submit"
-              disabled={submitting}
-              className="w-full rounded-[11px] bg-primary py-3 font-bold text-white transition-colors hover:bg-primary-dark disabled:opacity-60"
-            >
-              {submitting ? 'Creating account...' : 'Sign up'}
-            </button>
-          </form>
-          <p className="mt-6 text-center text-[14px]">
-            Already have an account? <Link to="/login" className="font-medium">Log in</Link>
-          </p>
+        <div>
+          <label htmlFor="name" className={labelClass}>Full name</label>
+          <input id="name" type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="Jordan Morales" className={inputClass} />
         </div>
-      </section>
-    </main>
+
+        <div>
+          <label htmlFor="email" className={labelClass}>CUNY email</label>
+          <input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="user@myhunter.cuny.edu" className={inputClass} />
+        </div>
+
+        <div>
+          <label htmlFor="password" className={labelClass}>Password</label>
+          <input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 8 characters" className={inputClass} />
+        </div>
+
+        <div>
+          <label htmlFor="campus" className={labelClass}>Home college</label>
+          <select id="campus" value={campus} onChange={(e) => setCampus(e.target.value)} className={inputClass}>
+            <option value="">Select your college</option>
+            {CAMPUSES.map((c) => (
+              <option key={c} value={c}>{c}</option>
+            ))}
+          </select>
+        </div>
+
+        <button type="submit" disabled={submitting} className={buttonClass}>
+          {submitting ? 'Creating account...' : 'Create account'}
+        </button>
+      </form>
+
+      <p className="mt-4 text-center text-[13px]">
+        Already have an account? <Link to="/login" className="font-bold">Sign in</Link>
+      </p>
+    </AuthLayout>
   );
 }
