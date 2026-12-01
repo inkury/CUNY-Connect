@@ -171,7 +171,40 @@ router.use(protect);
 
 // Person 1 owns profile updates because they are part of the account system.
 // This path is relative to /api/users, where index.js mounts this router.
-router.patch("/me", notImplemented);
+router.patch('/me', protect, async (req, res, next) => {
+  try {
+    const { name, campus } = req.body;
+    const updates = {};
+
+    if (name !== undefined) {
+      if (typeof name !== 'string' || !name.trim()) {
+        return res.status(400).json({ message: 'Name cannot be empty' });
+      }
+      updates.name = name.trim();
+    }
+
+    if (campus !== undefined) {
+      if (!CAMPUSES.includes(campus)) {
+        return res.status(400).json({ message: 'Please choose a campus from the list' });
+      }
+      updates.campus = campus;
+    }
+
+    if (Object.keys(updates).length === 0) {
+      return res.status(400).json({ message: 'Nothing to update' });
+    }
+
+    // Only name and campus are copied from the request, so role, email, and password can't be changed here.
+    const user = await User.findByIdAndUpdate(req.user._id, updates, {
+      new: true,
+      runValidators: true,
+    });
+
+    return res.json({ user });
+  } catch (err) {
+    return next(err);
+  }
+});
 
 // Person 4 owns saving, following, and the dashboard because they feed the Dashboard page.
 router.post("/me/saved/:eventId", saveEvent);
