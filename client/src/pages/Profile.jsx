@@ -7,12 +7,15 @@
 */
 
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { CAMPUSES } from '../constants.js';
 import api from '../api/client.js';
+import FormError from '../components/FormError.jsx';
 
-const inputClass = 'mt-1 w-full rounded-[10px] border border-border bg-white px-3 py-2.5 text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary-50';
-const labelClass = 'text-[14px] font-medium text-slate-600';
+const inputClass =
+  'mt-1.5 h-[42px] w-full rounded-[10px] border border-border bg-white px-3.5 text-[15px] text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary-50';
+const labelClass = 'text-[13px] font-bold text-slate-600';
 
 /**
  * Renders the logged-in user's profile.
@@ -21,7 +24,8 @@ const labelClass = 'text-[14px] font-medium text-slate-600';
  */
 
 export default function Profile() {
-  const { user, setUser } = useAuth();
+  const { user, setUser, logout } = useAuth();
+  const navigate = useNavigate();
   const [name, setName] = useState(user.name || '');
   const [campus, setCampus] = useState(user.campus || '');
   const [message, setMessage] = useState('');
@@ -50,44 +54,75 @@ export default function Profile() {
     }
   }
 
+  function handleSignOut() {
+    logout();
+    navigate('/');
+  }
+
+  // Layout already provides the <main> and the page width, so this is a plain div.
   return (
-    <main className="mx-auto w-full max-w-[560px] px-4 py-8 md:py-12">
-      <h1>Your profile</h1>
-      <form
-        onSubmit={handleSubmit}
-        className="mt-6 space-y-4 rounded-[16px] border border-border bg-white p-6 md:p-8"
-      >
-        <div>
-          <label htmlFor="name" className={labelClass}>Name</label>
-          <input id="name" type="text" value={name} onChange={(e) => setName(e.target.value)} className={inputClass} />
-        </div>
+    <div className="mx-auto w-full max-w-[560px]">
+      <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-primary">Account settings</p>
+      <h1 className="mt-2 text-[26px]/[32px] tracking-tight md:text-[34px]/[40px]">Your profile</h1>
+      <p className="mt-2 text-[15px]/[22px] text-slate">Keep your campus details up to date.</p>
 
-        <div>
-          <label htmlFor="email" className={labelClass}>Email</label>
-          <input id="email" type="email" value={user.email} readOnly className={`${inputClass} bg-page text-slate`} />
-        </div>
+      <div className="mt-6 flex gap-5 rounded-[16px] border border-border bg-white p-5 md:p-6">
+        {/* The avatar circle sits beside the form on wider screens and is hidden on phones to save room. */}
+        <span className="hidden h-12 w-12 shrink-0 place-items-center rounded-full bg-primary-50 text-primary sm:grid" aria-hidden="true">
+          <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <circle cx="12" cy="8" r="4" />
+            <path d="M4 21a8 8 0 0 1 16 0" />
+          </svg>
+        </span>
 
-        <div>
-          <label htmlFor="campus" className={labelClass}>Campus</label>
-          <select id="campus" value={campus} onChange={(e) => setCampus(e.target.value)} className={inputClass}>
-            <option value="">Select your campus</option>
-            {CAMPUSES.map((c) => (
-              <option key={c} value={c}>{c}</option>
-            ))}
-          </select>
-        </div>
+        <form onSubmit={handleSubmit} className="min-w-0 flex-1 space-y-4">
+          <FormError message={error} />
 
-        {error && <p role="alert" className="rounded-[10px] bg-red-50 px-3 py-2 text-[14px] text-red-700">{error}</p>}
-        {message && <p role="status" className="rounded-[10px] bg-success-50 px-3 py-2 text-[14px] text-success">{message}</p>}
+          <div>
+            <label htmlFor="name" className={labelClass}>Full name</label>
+            <input id="name" type="text" value={name} onChange={(e) => setName(e.target.value)} className={inputClass} />
+          </div>
 
-        <button
-          type="submit"
-          disabled={saving}
-          className="w-full rounded-[11px] bg-primary py-3 font-bold text-white transition-colors hover:bg-primary-dark disabled:opacity-60"
-        >
-          {saving ? 'Saving...' : 'Save changes'}
-        </button>
-      </form>
-    </main>
+          <div>
+            <label htmlFor="email" className={labelClass}>Email</label>
+            <input id="email" type="email" value={user.email} readOnly className={`${inputClass} bg-page text-slate`} />
+          </div>
+
+          <div>
+            <label htmlFor="campus" className={labelClass}>Home campus</label>
+            <select id="campus" value={campus} onChange={(e) => setCampus(e.target.value)} className={inputClass}>
+              <option value="">Select your campus</option>
+              {CAMPUSES.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+          </div>
+
+          {message && (
+            <p role="status" className="rounded-[10px] bg-success-50 px-3 py-2.5 text-[13px] text-success">
+              {message}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={saving}
+            className="h-[42px] cursor-pointer rounded-[10px] bg-primary px-5 text-[15px] font-bold text-white shadow-md shadow-primary/25 transition-colors hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {saving ? 'Saving...' : 'Save changes'}
+          </button>
+
+          <div>
+            <button
+              type="button"
+              onClick={handleSignOut}
+              className="cursor-pointer text-[13px] font-bold text-primary transition-colors hover:text-primary-dark"
+            >
+              Sign out →
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
   );
 }
