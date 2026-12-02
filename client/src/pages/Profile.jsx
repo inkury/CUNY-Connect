@@ -55,8 +55,8 @@ export default function Profile() {
   }
 
   function handleSignOut() {
-    logout();
     navigate('/');
+    logout();
   }
 
   // Layout already provides the <main> and the page width, so this is a plain div.
