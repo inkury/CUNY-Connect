@@ -11,7 +11,7 @@ const User = require("../models/User");
 const Event = require("../models/Event");
 const Club = require("../models/Club");
 const { protect } = require("../middleware/auth");
-const notImplemented = require("../utils/notImplemented");
+const { CAMPUSES } = require("../constants");
 
 const router = express.Router();
 
@@ -171,27 +171,27 @@ router.use(protect);
 
 // Person 1 owns profile updates because they are part of the account system.
 // This path is relative to /api/users, where index.js mounts this router.
-router.patch('/me', protect, async (req, res, next) => {
+router.patch("/me", async (req, res, next) => {
   try {
     const { name, campus } = req.body;
     const updates = {};
 
     if (name !== undefined) {
-      if (typeof name !== 'string' || !name.trim()) {
-        return res.status(400).json({ message: 'Name cannot be empty' });
+      if (typeof name !== "string" || !name.trim()) {
+        return res.status(400).json({ message: "Name cannot be empty" });
       }
       updates.name = name.trim();
     }
 
     if (campus !== undefined) {
       if (!CAMPUSES.includes(campus)) {
-        return res.status(400).json({ message: 'Please choose a campus from the list' });
+        return res.status(400).json({ message: "Please choose a campus from the list" });
       }
       updates.campus = campus;
     }
 
     if (Object.keys(updates).length === 0) {
-      return res.status(400).json({ message: 'Nothing to update' });
+      return res.status(400).json({ message: "Nothing to update" });
     }
 
     // Only name and campus are copied from the request, so role, email, and password can't be changed here.
