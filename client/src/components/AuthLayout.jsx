@@ -14,14 +14,18 @@
  * @returns {JSX.Element} The full auth page.
  */
 
+import { Link } from 'react-router-dom';
+
 export default function AuthLayout({ eyebrow, title, subtitle, children }) {
     return (
       <main className="min-h-screen bg-white md:grid md:grid-cols-2">
-        <section className="relative overflow-hidden bg-linear-to-br from-primary-dark to-[#2a52b0] px-6 py-8 text-white md:flex md:flex-col md:justify-center md:px-16 md:py-16">
+        <section className="relative overflow-hidden bg-linear-to-br from-primary-dark to-hero-end px-6 py-8 text-white md:flex md:flex-col md:justify-center md:px-16 md:py-16">
           <div className="relative z-10">
+           <Link to="/" aria-label="CUNY Connect home" className="inline-block">
             <span className="grid h-10 w-10 place-items-center rounded-[10px] bg-primary-50 font-heading text-xl font-bold text-ink md:h-12 md:w-12">
               C
             </span>
+            </Link>
             <p className="mt-4 text-[11px] font-bold uppercase tracking-[0.14em] text-white/80">
               One university. 26 colleges.
             </p>
