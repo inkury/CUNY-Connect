@@ -282,3 +282,105 @@ test('only the host club officer can delete an event', async () => {
   assert.equal(deleted.ended, true);
   assert.equal(event.deleted, true);
 });
+
+test('the feed list leaves out drafts', async () => {
+  Event.collection.find = filter => {
+    assert.deepEqual(filter.status, { $ne: 'draft' });
+    return { toArray: async () => [] };
+  };
+  await list({ query: {} }, response());
+});
+
+test('a draft is hidden from guests and other users but its host club officer can open it', async () => {
+  process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-secret';
+  const jwt = require('jsonwebtoken');
+  const officerId = new mongoose.Types.ObjectId();
+  const clubId = new mongoose.Types.ObjectId();
+  const eventId = new mongoose.Types.ObjectId();
+  const draft = { _id: eventId, title: 'Draft', dateTime: new Date('2099-11-05T18:00:00.000Z'), hostClub: clubId, status: 'draft' };
+  // Earlier tests replace findById, so the real one is put back to read through the collection stub.
+  Event.findById = originalEventFindById;
+  Event.collection.findOne = async () => draft;
+  Club.collection.find = () => ({ toArray: async () => [{ _id: clubId, name: 'Tech Club', campus: 'Hunter' }] });
+  Club.findById = clubLookup([officerId]);
+
+  const guest = response();
+  await detail({ params: { id: eventId.toString() }, headers: {} }, guest);
+  assert.equal(guest.statusCode, 404);
+
+  const stranger = response();
+  const strangerToken = jwt.sign({ id: new mongoose.Types.ObjectId().toString() }, process.env.JWT_SECRET);
+  await detail({ params: { id: eventId.toString() }, headers: { authorization: `Bearer ${strangerToken}` } }, stranger);
+  assert.equal(stranger.statusCode, 404);
+
+  const officer = response();
+  const officerToken = jwt.sign({ id: officerId.toString() }, process.env.JWT_SECRET);
+  await detail({ params: { id: eventId.toString() }, headers: { authorization: `Bearer ${officerToken}` } }, officer);
+  assert.equal(officer.statusCode, 200);
+  assert.equal(officer.body.status, 'draft');
+});
+
+test('creating an event saves the end time, capacity, and draft status, and rejects bad values', async () => {
+  const userId = new mongoose.Types.ObjectId();
+  const clubId = new mongoose.Types.ObjectId();
+  Club.findById = clubLookup([userId]);
+  const body = {
+    title: 'Tech meetup',
+    dateTime: '2099-11-05T18:00:00.000Z',
+    endDateTime: '2099-11-05T20:00:00.000Z',
+    capacity: 60,
+    status: 'draft',
+    hostClub: clubId.toString(),
+  };
+  Event.create = async values => {
+    assert.equal(values.endDateTime.toISOString(), '2099-11-05T20:00:00.000Z');
+    assert.equal(values.capacity, 60);
+    assert.equal(values.status, 'draft');
+    return mutableEvent(new mongoose.Types.ObjectId(), clubId);
+  };
+  const created = response();
+  await create({ user: { _id: userId }, body }, created);
+  assert.equal(created.statusCode, 201);
+
+  Event.create = async () => assert.fail('event should not be created');
+  for (const bad of [
+    { endDateTime: '2099-11-05T17:00:00.000Z' },
+    { endDateTime: 'not a date' },
+    { capacity: 0 },
+    { capacity: 2.5 },
+    { capacity: '60' },
+    { status: 'hidden' },
+  ]) {
+    const res = response();
+    await create({ user: { _id: userId }, body: { ...body, ...bad } }, res);
+    assert.equal(res.statusCode, 400);
+  }
+});
+
+test('an edit cannot leave the end time before the saved start time, and null clears the end time', async () => {
+  const userId = new mongoose.Types.ObjectId();
+  const clubId = new mongoose.Types.ObjectId();
+  const eventId = new mongoose.Types.ObjectId();
+  Club.findById = clubLookup([userId]);
+  const event = mutableEvent(eventId, clubId);
+  event.dateTime = new Date('2099-11-05T18:00:00.000Z');
+  Event.findById = async () => event;
+
+  const early = response();
+  await update({
+    params: { id: eventId.toString() },
+    user: { _id: userId },
+    body: { endDateTime: '2099-11-05T17:00:00.000Z' },
+  }, early);
+  assert.equal(early.statusCode, 400);
+
+  const cleared = response();
+  await update({
+    params: { id: eventId.toString() },
+    user: { _id: userId },
+    body: { endDateTime: null, capacity: null, status: 'published' },
+  }, cleared);
+  assert.equal(cleared.statusCode, 200);
+  assert.equal(cleared.body.endDateTime, null);
+  assert.equal(cleared.body.status, 'published');
+});

@@ -15,7 +15,9 @@ const router = require("../routes/users");
 
 const userId = new mongoose.Types.ObjectId();
 const eventId = new mongoose.Types.ObjectId().toString();
-const originalExists = Event.exists;
+const originalFindOne = Event.findOne;
+const originalCount = User.countDocuments;
+const originalAggregate = User.aggregate;
 const originalUpdate = User.findByIdAndUpdate;
 const originalClubExists = Club.exists;
 const originalClubFind = Club.find;
@@ -23,7 +25,9 @@ const originalEventFind = Event.find;
 const clubId = new mongoose.Types.ObjectId().toString();
 
 afterEach(() => {
-  Event.exists = originalExists;
+  Event.findOne = originalFindOne;
+  User.countDocuments = originalCount;
+  User.aggregate = originalAggregate;
   User.findByIdAndUpdate = originalUpdate;
   Club.exists = originalClubExists;
   Club.find = originalClubFind;
@@ -58,8 +62,21 @@ function response() {
 const save = handler("post", "/me/saved/:eventId");
 const unsave = handler("delete", "/me/saved/:eventId");
 
+/**
+ * Builds a stub for Event.findOne that resolves to the given event after select, like a mongoose query.
+ *
+ * @param {object|null} event The event to find, or null when it does not exist.
+ * @returns {function} The stub.
+ */
+function findEvent(event) {
+  return (filter) => {
+    assert.deepEqual(filter, { _id: eventId, status: { $ne: "draft" } });
+    return { select: async () => event };
+  };
+}
+
 test("saving an event adds it with $addToSet and returns the updated list", async () => {
-  Event.exists = async () => ({ _id: eventId });
+  Event.findOne = findEvent({ _id: eventId, capacity: null });
   User.findByIdAndUpdate = async (id, update) => {
     assert.equal(id, userId);
     assert.deepEqual(update, { $addToSet: { savedEvents: eventId } });
@@ -71,8 +88,8 @@ test("saving an event adds it with $addToSet and returns the updated list", asyn
   assert.deepEqual(res.body, { savedEvents: [eventId] });
 });
 
-test("saving an event that does not exist returns 404 and changes nothing", async () => {
-  Event.exists = async () => null;
+test("saving an event that does not exist or is a draft returns 404 and changes nothing", async () => {
+  Event.findOne = findEvent(null);
   User.findByIdAndUpdate = async () => assert.fail("user should not be updated");
   const res = response();
   await save({ params: { eventId }, user: { _id: userId } }, res);
@@ -87,6 +104,25 @@ test("a bad event id returns 400 on both save and unsave", async () => {
     assert.equal(res.statusCode, 400);
     assert.deepEqual(res.body, { message: "Invalid event id" });
   }
+});
+
+test("saving a full event returns 409, but a student who already RSVP'd is not counted against it", async () => {
+  Event.findOne = findEvent({ _id: eventId, capacity: 2 });
+  User.findByIdAndUpdate = async () => assert.fail("user should not be updated");
+  User.countDocuments = async (filter) => {
+    assert.deepEqual(filter, { savedEvents: eventId, _id: { $ne: userId } });
+    return 2;
+  };
+  const full = response();
+  await save({ params: { eventId }, user: { _id: userId } }, full);
+  assert.equal(full.statusCode, 409);
+  assert.deepEqual(full.body, { message: "This event is full." });
+
+  User.countDocuments = async () => 1;
+  User.findByIdAndUpdate = async () => ({ savedEvents: [eventId] });
+  const roomLeft = response();
+  await save({ params: { eventId }, user: { _id: userId } }, roomLeft);
+  assert.equal(roomLeft.statusCode, 200);
 });
 
 test("unsaving an event removes it with $pull and returns the updated list", async () => {
@@ -161,6 +197,7 @@ test("the dashboard returns upcoming saved events, events from followed clubs, a
   // Each stub mimics a mongoose query, which is chained with sort and populate before it resolves.
   Event.find = (filter) => {
     assert.ok(filter.dateTime.$gte.getTime() >= before);
+    assert.deepEqual(filter.status, { $ne: "draft" });
     const result = filter._id ? [savedEvent] : [followedEvent];
     if (filter._id) assert.deepEqual(filter._id, { $in: [eventId] });
     else assert.deepEqual(filter.hostClub, { $in: [clubId] });
@@ -185,7 +222,7 @@ test("the dashboard returns upcoming saved events, events from followed clubs, a
 
 const myClubs = handler("get", "/me/clubs");
 
-test("my clubs returns each club the user runs with its own upcoming events", async () => {
+test("my clubs returns each club the user runs with its own upcoming events and their RSVP counts", async () => {
   const clubA = { _id: "c1", name: "A Club", campus: "Hunter", description: "", approved: true };
   const clubB = { _id: "c2", name: "B Club", campus: "Baruch", description: "", approved: false };
   const before = Date.now();
@@ -198,22 +235,30 @@ test("my clubs returns each club the user runs with its own upcoming events", as
       select: async () => [clubA, clubB].map((club) => ({ ...club, toJSON: () => club })),
     };
   };
+  // Drafts are not filtered out here, because officers need to see and finish them.
   Event.find = (filter) => {
     assert.deepEqual(filter.hostClub, { $in: ["c1", "c2"] });
     assert.ok(filter.dateTime.$gte.getTime() >= before);
+    assert.equal(filter.status, undefined);
     return {
       sort() { return this; },
       populate: async () => [
-        { _id: "e1", title: "First", hostClub: { _id: "c1" } },
-        { _id: "e2", title: "Second", hostClub: { _id: "c1" } },
-      ],
+        { _id: "e1", title: "First", status: "published", hostClub: { _id: "c1" } },
+        { _id: "e2", title: "Second", status: "draft", hostClub: { _id: "c1" } },
+      ].map((event) => ({ ...event, toJSON: () => event })),
     };
+  };
+  User.aggregate = async (pipeline) => {
+    assert.deepEqual(pipeline[0], { $match: { savedEvents: { $in: ["e1", "e2"] } } });
+    return [{ _id: "e1", count: 3 }];
   };
 
   const res = response();
   await myClubs({ user: { _id: userId } }, res);
   assert.equal(res.body.length, 2);
   assert.deepEqual(res.body[0].upcomingEvents.map((event) => event._id), ["e1", "e2"]);
+  // An event nobody has RSVP'd to gets a count of 0 instead of no count at all.
+  assert.deepEqual(res.body[0].upcomingEvents.map((event) => event.rsvpCount), [3, 0]);
   // A pending club with no events still shows up, with an empty list.
   assert.equal(res.body[1].approved, false);
   assert.deepEqual(res.body[1].upcomingEvents, []);

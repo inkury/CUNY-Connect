@@ -2,7 +2,7 @@
 
 CUNY-Connect is one place to find events and clubs across all CUNY campuses.
 
-Students can browse events by campus, date, and category. They can save events and follow clubs. Club officers manage their club and its events. Admins approve new clubs.
+Students can browse events by campus, date, and category. They can RSVP to events and follow clubs. Club officers manage their club and its events, and can keep an event as a draft until it is ready. Admins approve new clubs.
 
 The app uses the MERN stack: MongoDB, Express, React with Vite, and Node.
 
@@ -114,18 +114,18 @@ All routes start with /api. Routes that are not built yet return 501 Not Impleme
 Every user route needs a login.
 
 - PATCH /api/users/me updates your profile. Person 1.
-- POST /api/users/me/saved/:eventId saves an event. Person 4.
+- POST /api/users/me/saved/:eventId saves an event, which the site calls an RSVP. It returns 409 when the event is full. Person 4.
 - DELETE /api/users/me/saved/:eventId unsaves an event. Person 4.
 - POST /api/users/me/following/:clubId follows a club. Person 4.
 - DELETE /api/users/me/following/:clubId unfollows a club. Person 4.
 - GET /api/users/me/dashboard returns your upcoming saved events, upcoming events from clubs you follow, and the clubs you follow. Person 4.
-- GET /api/users/me/clubs returns the clubs you're an officer of, each with its upcoming events. Person 4.
+- GET /api/users/me/clubs returns the clubs you're an officer of, each with its upcoming events, drafts included, and how many students RSVP'd to each. Person 4.
 
 ## Events (Person 2)
 
-- GET /api/events lists events. It accepts campus, date, and category in the query string.
-- GET /api/events/:id returns one event.
-- POST /api/events creates an event. Only officers of the host club.
+- GET /api/events lists events. It accepts campus, date, and category in the query string. Drafts are left out.
+- GET /api/events/:id returns one event. A draft is only returned to officers of its host club.
+- POST /api/events creates an event. Only officers of the host club. Besides the main fields it takes an optional endDateTime, an optional capacity, and a status of published or draft.
 - PATCH /api/events/:id updates an event. Only officers of the host club.
 - DELETE /api/events/:id deletes an event. Only officers of the host club.
 

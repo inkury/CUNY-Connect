@@ -1,18 +1,19 @@
 /*
   OfficerDashboard page for CUNY-Connect, shown at /officer.
-  This page is home base for club officers. It lists the upcoming events of the club they run, with edit
-  and delete buttons, and links to create an event or edit the club. It matches the Figma frames
-  12 Officer dashboard, 15 Event published, and 17 Delete event.
+  This page is home base for club officers. It lists the upcoming events of the club they run, drafts included, with
+  a Published or Draft label and edit and delete buttons, and links to create an event or edit the club. It matches
+  the Figma frames 12 Officer dashboard, 15 Event published, and 17 Delete event.
   Owner: Person 4
-  TODO: Deleting needs Kenneth's DELETE /api/events/:id. Until it is merged, the delete popup shows the server's error.
+  TODO: Nothing for now.
 */
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import api from "../api/client.js";
 import { categoryGradients } from "../components/EventCard.jsx";
+import DeleteEventModal from "../components/DeleteEventModal.jsx";
 import Icon from "../components/Icon.jsx";
 import StatusBlock from "../components/StatusBlock.jsx";
-import { dangerButtonClass, primaryButtonClass, secondaryButtonClass } from "../components/buttonStyles.js";
+import { primaryButtonClass } from "../components/buttonStyles.js";
 import { formatEventDateTime, getMonthShort, getWeekdayShort } from "../utils/dateHelpers.js";
 
 /**
@@ -51,60 +52,23 @@ function Toast({ title, message, onClose }) {
 }
 
 /**
- * Renders the popup that asks the officer to confirm deleting an event.
+ * Renders the Published or Draft label for an event row.
  *
  * @param {object} props The component props.
- * @param {object} props.event The event that would be deleted.
- * @param {boolean} props.deleting Whether the delete request is still running.
- * @param {string} props.error A message to show if the delete failed.
- * @param {function} props.onCancel Called when the officer backs out.
- * @param {function} props.onConfirm Called when the officer confirms.
- * @returns {JSX.Element} The confirm popup.
+ * @param {string} [props.status] The event's status. Events made before drafts existed have none and count as published.
+ * @param {string} [props.className] Extra classes, used to show the label in a different spot on phones.
+ * @returns {JSX.Element} The label.
  */
-function DeleteEventModal({ event, deleting, error, onCancel, onConfirm }) {
-  // Pressing Escape closes the popup, which is what people expect from any popup.
-  useEffect(() => {
-    function handleKey(keyEvent) {
-      if (keyEvent.key === "Escape") onCancel();
-    }
-    window.addEventListener("keydown", handleKey);
-    return () => window.removeEventListener("keydown", handleKey);
-  }, [onCancel]);
-
+function StatusPill({ status, className = "" }) {
+  // Drafts get a gray label, so the officer can tell at a glance which events students cannot see yet.
+  const colors =
+    status === "draft"
+      ? "border border-border dark:border-dark-border bg-page dark:bg-dark-page text-slate dark:text-dark-slate"
+      : "bg-success-50 dark:bg-dark-success-50 text-success dark:text-dark-success";
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-ink/40 dark:bg-black/60 px-4" onClick={onCancel}>
-      {/* Clicks inside the card stop here, so only a click on the dark background closes the popup. */}
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="delete-title"
-        className="w-full max-w-sm rounded-2xl bg-white dark:bg-dark-surface dark:border dark:border-dark-border p-6 shadow-[0_20px_50px_rgba(23,32,51,0.25)]"
-        onClick={(clickEvent) => clickEvent.stopPropagation()}
-      >
-        <span className="grid h-10 w-10 place-items-center rounded-full bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-400">
-          <Icon name="trash" size={20} />
-        </span>
-        <h2 id="delete-title" className="mt-4 text-[22px] leading-7">
-          Delete “{event.title}”?
-        </h2>
-        <p className="mt-2 text-[14px] leading-6">
-          Students who saved it will no longer see it. This can’t be undone.
-        </p>
-        {error && (
-          <p role="alert" className="mt-3 rounded-[10px] bg-red-50 dark:bg-red-950/50 px-3 py-2 text-[14px] leading-5 text-red-700 dark:text-red-400">
-            {error}
-          </p>
-        )}
-        <div className="mt-6 flex justify-end gap-3">
-          <button type="button" className={secondaryButtonClass} onClick={onCancel} disabled={deleting}>
-            Cancel
-          </button>
-          <button type="button" className={dangerButtonClass} onClick={onConfirm} disabled={deleting}>
-            {deleting ? "Deleting..." : "Delete event"}
-          </button>
-        </div>
-      </div>
-    </div>
+    <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] leading-4 font-bold ${colors} ${className}`}>
+      {status === "draft" ? "Draft" : "Published"}
+    </span>
   );
 }
 
@@ -133,8 +97,11 @@ function OfficerEventRow({ event, onDelete }) {
         <Link to={`/events/${event._id}`} className="block truncate text-[16px] leading-5 font-bold text-ink dark:text-dark-ink hover:text-primary dark:hover:text-dark-link">
           {event.title}
         </Link>
-        <p className="mt-1 truncate text-[12px] leading-4">{formatEventDateTime(event.dateTime)}</p>
+        <p className="mt-1 truncate text-[12px] leading-4">{formatEventDateTime(event.dateTime, event.endDateTime)}</p>
+        {/* Phones are too narrow for the label beside the title, so it sits under the date there instead. */}
+        <StatusPill status={event.status} className="mt-1.5 inline-block sm:hidden" />
       </div>
+      <StatusPill status={event.status} className="hidden sm:inline-block" />
       <Link to={`/officer/events/${event._id}/edit`} className="text-slate dark:text-dark-slate hover:text-primary dark:hover:text-dark-link" aria-label={`Edit ${event.title}`}>
         <Icon name="edit" size={18} />
       </Link>

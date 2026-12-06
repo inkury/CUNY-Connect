@@ -40,23 +40,27 @@ export function formatEventDate(dateTime) {
 }
 
 /**
- * Formats the start time for the event page, for example "9:00 AM".
+ * Formats the time for the event page, for example "9:00 AM", or "9:00 AM to 7:00 PM" when the event has an end time.
  *
  * @param {string} dateTime The ISO date string.
- * @returns {string} The start time.
+ * @param {string|null} [endDateTime] The ISO end date string, if the event has one.
+ * @returns {string} The start time, and the end time when there is one.
  */
-export function formatEventTime(dateTime) {
-  return new Date(dateTime).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+export function formatEventTime(dateTime, endDateTime) {
+  const options = { hour: 'numeric', minute: '2-digit' };
+  const start = new Date(dateTime).toLocaleTimeString('en-US', options);
+  return endDateTime ? start + ' to ' + new Date(endDateTime).toLocaleTimeString('en-US', options) : start;
 }
 
 /**
  * Formats the date and time for the calendar row on a card.
  *
  * @param {string} dateTime The ISO date string.
- * @returns {string} The date and time, for example "Sat, Nov 7 · 6:00 PM".
+ * @param {string|null} [endDateTime] The ISO end date string, if the event has one.
+ * @returns {string} The date and time, for example "Sat, Nov 7 · 6:00 PM" or "Sat, Nov 7 · 6:00 PM to 8:00 PM".
  */
-export function formatEventDateTime(dateTime) {
-  return formatEventDate(dateTime) + ' · ' + formatEventTime(dateTime);
+export function formatEventDateTime(dateTime, endDateTime) {
+  return formatEventDate(dateTime) + ' · ' + formatEventTime(dateTime, endDateTime);
 }
 
 /**

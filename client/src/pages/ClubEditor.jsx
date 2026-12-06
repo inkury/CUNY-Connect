@@ -4,7 +4,7 @@
   same form to update their club's name, campus, and description. There is no Figma frame for it, so it
   follows the style of the event form.
   Owner: Person 4
-  TODO: Saving needs Kenneth's POST and PATCH /api/clubs routes. Until they are merged, the form shows the server's error.
+  TODO: Nothing for now.
 */
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";

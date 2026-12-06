@@ -2,10 +2,12 @@
   Event routes for CUNY-Connect.
   This file handles listing, viewing, creating, editing, and deleting events,
   including filtering the feed by campus, date, and category.
+  Drafts stay out of the feed, and only the host club's officers can open one.
   Owner: Person 2
   Only officers of the host club may create, edit, or delete its events.
 */
 const express = require('express');
+const jwt = require('jsonwebtoken');
 const mongoose = require('mongoose');
 const Event = require('../models/Event');
 // Register Club so populate also works when this router is loaded on its own.
@@ -14,7 +16,8 @@ const { CAMPUSES, CATEGORIES } = require('../constants');
 const { protect, requireRole, isClubOfficer } = require('../middleware/auth');
 
 const router = express.Router();
-const eventFields = ['title', 'description', 'dateTime', 'location', 'campus', 'category'];
+const eventFields = ['title', 'description', 'dateTime', 'endDateTime', 'location', 'campus', 'category', 'capacity', 'status'];
+const eventStatuses = ['published', 'draft'];
 const populatedHostClub = '_id name campus';
 const NY_TIME_ZONE = 'America/New_York';
 const nyDateFormatter = new Intl.DateTimeFormat('en-US', {
@@ -71,6 +74,24 @@ function parseDateParts(date) {
   return { year, month, day };
 }
 
+function endsAfterStart(start, end) {
+  return !end || end.getTime() > start.getTime();
+}
+
+// The read routes do not require a login, so the token is checked here only when a draft is asked for.
+async function canSeeDraft(req, event) {
+  const [scheme, token] = (req.headers?.authorization || '').split(' ');
+  if (scheme !== 'Bearer' || !token) return false;
+
+  try {
+    const { id } = jwt.verify(token, process.env.JWT_SECRET);
+    const hostClubId = event.hostClub?._id || event.hostClub;
+    return await isClubOfficer({ _id: new mongoose.Types.ObjectId(id) }, hostClubId);
+  } catch {
+    return false;
+  }
+}
+
 function validateEventFields(body, { partial = false } = {}) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     return { error: 'Request body must be an object' };
@@ -88,6 +109,33 @@ function validateEventFields(body, { partial = false } = {}) {
   for (const field of eventFields) {
     if (!Object.hasOwn(body, field)) continue;
     const value = body[field];
+
+    // endDateTime and capacity are optional, so null clears them.
+    if ((field === 'endDateTime' || field === 'capacity') && value === null) {
+      values[field] = null;
+      continue;
+    }
+
+    if (field === 'endDateTime') {
+      const endDateTime = typeof value === 'string' && value.trim() !== '' ? new Date(value) : null;
+      if (!endDateTime || Number.isNaN(endDateTime.getTime())) {
+        return { error: 'endDateTime must be a valid date' };
+      }
+      values.endDateTime = endDateTime;
+      continue;
+    }
+
+    if (field === 'capacity') {
+      if (!Number.isInteger(value) || value < 1) {
+        return { error: 'capacity must be a whole number of at least 1' };
+      }
+      values.capacity = value;
+      continue;
+    }
+
+    if (field === 'status' && !eventStatuses.includes(value)) {
+      return { error: 'status must be published or draft' };
+    }
 
     if (field === 'dateTime') {
       if (typeof value !== 'string' || value.trim() === '') {
@@ -119,6 +167,9 @@ function validateEventFields(body, { partial = false } = {}) {
   if (!partial && (!values.title || !values.dateTime)) {
     return { error: 'title and dateTime are required' };
   }
+  if (!partial && !endsAfterStart(values.dateTime, values.endDateTime)) {
+    return { error: 'endDateTime must be after dateTime' };
+  }
   if (partial && Object.keys(values).length === 0) {
     return { error: 'At least one event field is required' };
   }
@@ -130,7 +181,7 @@ function validateEventFields(body, { partial = false } = {}) {
 // These paths are relative to /api/events, where index.js mounts this router.
 router.get('/', async (req, res) => {
   const now = new Date();
-  const filter = { dateTime: { $gte: now } };
+  const filter = { dateTime: { $gte: now }, status: { $ne: 'draft' } };
 
   for (const field of ['campus', 'category']) {
     if (req.query[field] !== undefined) {
@@ -173,7 +224,10 @@ router.get('/:id', async (req, res) => {
   const event = await Event.findById(req.params.id)
     .populate('hostClub', '_id name campus');
 
-  if (!event) return res.status(404).json({ message: 'Event not found' });
+  // A draft looks like it does not exist to anyone who is not one of its officers.
+  if (!event || (event.status === 'draft' && !await canSeeDraft(req, event))) {
+    return res.status(404).json({ message: 'Event not found' });
+  }
 
   res.json(event);
 });
@@ -208,6 +262,13 @@ router.patch('/:id', protect, requireRole('officer'), async (req, res) => {
   const hostClubId = event.hostClub?._id || event.hostClub;
   if (!await isClubOfficer(req.user, hostClubId)) {
     return res.status(403).json({ message: 'Only a host club officer can manage its events' });
+  }
+
+  // The new times are checked against the saved ones, since an edit can change just the start or just the end.
+  const start = values.dateTime ?? event.dateTime;
+  const end = Object.hasOwn(values, 'endDateTime') ? values.endDateTime : event.endDateTime;
+  if (!endsAfterStart(start, end)) {
+    return res.status(400).json({ message: 'endDateTime must be after dateTime' });
   }
 
   event.set(values);

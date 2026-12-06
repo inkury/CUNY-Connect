@@ -1,21 +1,33 @@
 /*
   EventEditor page for CUNY-Connect, shown at /officer/events/new and /officer/events/:id/edit.
   This page is the form officers use to create a new event or change one, with a live preview of the
-  event card on the right. It matches the Figma frames 13 Create event, 14 Create event errors, and 16 Edit event.
+  event card on the right. An event can be saved as a draft that only its officers see, or published for students.
+  It matches the Figma frames 13 Create event, 14 Create event errors, and 16 Edit event.
   Owner: Person 4
-  TODO: Saving needs Kenneth's POST and PATCH /api/events routes. Until they are merged, the form shows the server's error.
+  TODO: Nothing for now.
 */
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import api from "../api/client.js";
 import { CAMPUSES, CATEGORIES } from "../constants.js";
 import EventCard from "../components/EventCard.jsx";
+import DeleteEventModal from "../components/DeleteEventModal.jsx";
 import Icon from "../components/Icon.jsx";
 import StatusBlock from "../components/StatusBlock.jsx";
 import { SelectField, TextAreaField, TextField } from "../components/FormFields.jsx";
-import { primaryButtonClass, secondaryButtonClass } from "../components/buttonStyles.js";
+import { dangerButtonClass, primaryButtonClass, secondaryButtonClass } from "../components/buttonStyles.js";
 
-const emptyForm = { title: "", description: "", category: "Academic", campus: "", date: "", time: "", location: "" };
+const emptyForm = {
+  title: "",
+  description: "",
+  category: "Academic",
+  campus: "",
+  date: "",
+  time: "",
+  endTime: "",
+  location: "",
+  capacity: "",
+};
 
 /**
  * Turns an event's ISO dateTime into the local date and time strings the date and time inputs expect.
@@ -37,14 +49,23 @@ function splitDateTime(dateTime) {
  * Checks the form the same way the server will, so mistakes show up before anything is sent.
  *
  * @param {object} form The current form values.
+ * @param {boolean} publishing Whether the event is being published, which also needs a location.
  * @returns {object} An error message for each field that has a problem, keyed by field name.
  */
-function validate(form) {
+function validate(form, publishing) {
   const errors = {};
   if (!form.title.trim()) errors.title = "Add a title so students know what the event is.";
   if (!form.date) errors.date = "Pick the day of the event.";
   if (!form.time) errors.time = "Pick a start time.";
-  if (!form.location.trim()) errors.location = "Add a building and room, or an address.";
+  // A draft can be saved before the room is booked, so only publishing needs a location.
+  if (publishing && !form.location.trim()) errors.location = "Add a building and room, or an address.";
+  // The time inputs give "HH:MM", which sorts the same way as the times themselves.
+  if (form.endTime && form.time && form.endTime <= form.time) errors.endTime = "The end time has to be after the start time.";
+
+  const capacity = Number(form.capacity);
+  if (form.capacity !== "" && (!Number.isInteger(capacity) || capacity < 1)) {
+    errors.capacity = "Capacity has to be a whole number of at least 1.";
+  }
 
   // The date and time are only compared once both are filled in, since a half filled date cannot be checked.
   if (form.date && form.time && new Date(`${form.date}T${form.time}`) < new Date()) {
@@ -71,6 +92,12 @@ export default function EventEditor() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
+  // The saved event is kept as it was loaded, since its status, title, and RSVP count do not change while typing.
+  const [savedEvent, setSavedEvent] = useState(null);
+  const [savingAs, setSavingAs] = useState("published");
+  const [showDelete, setShowDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
 
   useEffect(() => {
     let ignore = false;
@@ -81,10 +108,11 @@ export default function EventEditor() {
         const clubsResponse = await api.get("/users/me/clubs");
         let clubId = searchParams.get("club");
         let startingForm = null;
+        let event = null;
 
         if (isEditing) {
           const eventResponse = await api.get(`/events/${id}`);
-          const event = eventResponse.data;
+          event = eventResponse.data;
           clubId = event.hostClub._id;
           startingForm = {
             title: event.title,
@@ -93,6 +121,8 @@ export default function EventEditor() {
             campus: event.campus ?? "",
             location: event.location ?? "",
             ...splitDateTime(event.dateTime),
+            endTime: event.endDateTime ? splitDateTime(event.endDateTime).time : "",
+            capacity: event.capacity ? String(event.capacity) : "",
           };
         }
 
@@ -103,6 +133,11 @@ export default function EventEditor() {
           return;
         }
         setClub(myClub);
+        if (event) {
+          // The RSVP count comes from the officer's club list, since the event page does not share it with students.
+          const listed = myClub.upcomingEvents?.find((item) => item._id === event._id);
+          setSavedEvent({ ...event, rsvpCount: listed?.rsvpCount ?? 0 });
+        }
         // A new event starts on the club's own campus, since most clubs host events at their own college.
         setForm(startingForm ?? { ...emptyForm, campus: myClub.campus });
       } catch (err) {
@@ -124,14 +159,21 @@ export default function EventEditor() {
     setErrors((current) => ({ ...current, [name]: undefined }));
   }
 
-  async function handleSubmit(submitEvent) {
-    submitEvent.preventDefault();
+  /**
+   * Checks the form and sends it to the server as a published event or a draft.
+   *
+   * @param {string} status "published" or "draft".
+   * @returns {Promise<void>} Resolves once the event is saved, or once the errors are shown.
+   */
+  async function saveEvent(status) {
     setServerError("");
-    const foundErrors = validate(form);
+    setSavingAs(status);
+    const foundErrors = validate(form, status === "published");
     setErrors(foundErrors);
     if (Object.keys(foundErrors).length > 0) return;
 
     // The date and time inputs are in the officer's own time zone, so they are joined and turned into one ISO date.
+    // The end time is on the same day as the start, and null clears an end time or capacity that was removed.
     const body = {
       title: form.title.trim(),
       description: form.description.trim(),
@@ -139,6 +181,9 @@ export default function EventEditor() {
       campus: form.campus,
       location: form.location.trim(),
       dateTime: new Date(`${form.date}T${form.time}`).toISOString(),
+      endDateTime: form.endTime ? new Date(`${form.date}T${form.endTime}`).toISOString() : null,
+      capacity: form.capacity ? Number(form.capacity) : null,
+      status,
     };
 
     setSaving(true);
@@ -148,14 +193,42 @@ export default function EventEditor() {
       } else {
         await api.post("/events", { ...body, hostClub: club._id });
       }
-      const toast = isEditing
-        ? { title: "Event updated", message: "Your changes are live." }
-        : { title: "Event published", message: "Students across CUNY can now see it." };
+      let toast = { title: "Event published", message: "Students across CUNY can now RSVP." };
+      if (status === "draft") {
+        toast = { title: "Draft saved", message: "Only your club’s officers can see it until you publish it." };
+      } else if (savedEvent?.status === "published") {
+        toast = { title: "Event updated", message: "Your changes are live." };
+      }
       navigate(`/officer?club=${club._id}`, { state: { toast } });
     } catch (err) {
       setServerError(err.response?.data?.message || "Could not save the event. Please try again.");
       setSaving(false);
     }
+  }
+
+  // The form's own submit is the main button, which publishes, or saves the changes to an event that is already live.
+  function handleSubmit(submitEvent) {
+    submitEvent.preventDefault();
+    saveEvent("published");
+  }
+
+  async function confirmDelete() {
+    setDeleting(true);
+    setDeleteError("");
+    try {
+      await api.delete(`/events/${id}`);
+      const toast = { title: "Event deleted", message: `“${savedEvent.title}” was removed.` };
+      navigate(`/officer?club=${club._id}`, { state: { toast } });
+    } catch (err) {
+      setDeleteError(err.response?.data?.message || "Could not delete the event. Please try again.");
+      setDeleting(false);
+    }
+  }
+
+  function closeDeleteModal() {
+    if (deleting) return;
+    setShowDelete(false);
+    setDeleteError("");
   }
 
   if (loading) {
@@ -179,6 +252,7 @@ export default function EventEditor() {
   }
 
   const errorCount = Object.values(errors).filter(Boolean).length;
+  const isDraft = savedEvent?.status === "draft";
 
   // The preview is built from the form as the officer types, shaped like a real event so EventCard can draw it.
   const previewDate = form.date && form.time ? new Date(`${form.date}T${form.time}`) : new Date();
@@ -188,11 +262,22 @@ export default function EventEditor() {
     category: form.category,
     campus: form.campus,
     dateTime: previewDate.toISOString(),
+    endDateTime: form.date && form.endTime ? new Date(`${form.date}T${form.endTime}`).toISOString() : null,
     hostClub: { _id: club._id, name: club.name, campus: club.campus },
   };
 
   return (
     <div className="flex flex-col gap-6">
+      {showDelete && (
+        <DeleteEventModal
+          event={savedEvent}
+          deleting={deleting}
+          error={deleteError}
+          onCancel={closeDeleteModal}
+          onConfirm={confirmDelete}
+        />
+      )}
+
       <Link to={`/officer?club=${club._id}`} className="flex w-fit items-center gap-1.5 text-[14px] leading-5 font-bold">
         <Icon name="arrow-left" />
         Back to officer dashboard
@@ -201,7 +286,11 @@ export default function EventEditor() {
       <div>
         <p className="mb-2 text-[12px] leading-4.5 font-extrabold tracking-widest text-primary dark:text-dark-link uppercase">{club.name}</p>
         <h1>{isEditing ? "Edit event" : "Create event"}</h1>
-        <p className="mt-2">Fill in the details. The card on the right shows how students will see it.</p>
+        <p className="mt-2">
+          {isEditing
+            ? "Changes go live right away. Students who RSVP’d will see the update."
+            : "Fill in the details. The card on the right shows how students will see it."}
+        </p>
       </div>
 
       <div className="grid items-start gap-8 lg:grid-cols-[1fr_370px]">
@@ -209,7 +298,7 @@ export default function EventEditor() {
           {(errorCount > 0 || serverError) && (
             <p role="alert" className="flex items-center gap-2 rounded-[10px] border border-red-300 dark:border-red-400/50 bg-red-50 dark:bg-red-950/50 px-4 py-3 text-[14px] leading-5 font-bold text-red-700 dark:text-red-400">
               <Icon name="alert-circle" />
-              {serverError || `Fix ${errorCount} ${errorCount === 1 ? "field" : "fields"} before publishing.`}
+              {serverError || `Fix ${errorCount} ${errorCount === 1 ? "field" : "fields"} before ${savingAs === "draft" ? "saving" : "publishing"}.`}
             </p>
           )}
 
@@ -238,6 +327,7 @@ export default function EventEditor() {
           <div className="flex flex-col gap-4 md:flex-row">
             <TextField id="date" type="date" label="Date" value={form.date} onChange={(value) => updateField("date", value)} error={errors.date} />
             <TextField id="time" type="time" label="Start time" value={form.time} onChange={(value) => updateField("time", value)} error={errors.time} />
+            <TextField id="endTime" type="time" label="End time" value={form.endTime} onChange={(value) => updateField("endTime", value)} error={errors.endTime} />
           </div>
           <TextField
             id="location"
@@ -247,15 +337,37 @@ export default function EventEditor() {
             placeholder="Building, room, or address"
             error={errors.location}
           />
+          <TextField
+            id="capacity"
+            type="number"
+            label="Capacity (optional)"
+            value={form.capacity}
+            onChange={(value) => updateField("capacity", value)}
+            placeholder="60"
+            error={errors.capacity}
+          />
 
+          {/* An event that is already live gets Cancel and Save changes. A new event or a draft can be kept as a draft or published. */}
           <div className="flex flex-col gap-4 pt-2 md:flex-row md:items-center md:justify-between">
-            <p className="text-[12px] leading-4">* Title, date, time and location are required.</p>
+            {isEditing ? (
+              <button type="button" className={dangerButtonClass + " w-fit"} onClick={() => setShowDelete(true)} disabled={saving}>
+                Delete event
+              </button>
+            ) : (
+              <p className="text-[12px] leading-4">* Title, date, time and location are required.</p>
+            )}
             <div className="flex gap-3">
-              <Link to={`/officer?club=${club._id}`} className={secondaryButtonClass}>
-                Cancel
-              </Link>
+              {isEditing && !isDraft ? (
+                <Link to={`/officer?club=${club._id}`} className={secondaryButtonClass}>
+                  Cancel
+                </Link>
+              ) : (
+                <button type="button" className={secondaryButtonClass} onClick={() => saveEvent("draft")} disabled={saving}>
+                  {saving && savingAs === "draft" ? "Saving..." : isDraft ? "Save draft" : "Save as draft"}
+                </button>
+              )}
               <button type="submit" className={primaryButtonClass} disabled={saving}>
-                {saving ? "Saving..." : isEditing ? "Save changes" : "Publish event"}
+                {saving && savingAs === "published" ? "Saving..." : isEditing && !isDraft ? "Save changes" : "Publish event"}
               </button>
             </div>
           </div>

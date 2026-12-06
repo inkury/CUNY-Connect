@@ -64,7 +64,7 @@ async function unfollowClub(req, res) {
 }
 
 /**
- * Returns the clubs the logged in user is an officer of, each with its upcoming events.
+ * Returns the clubs the logged in user is an officer of, each with its upcoming events and their RSVP counts.
  *
  * @param {object} req The incoming request, with the logged in user in req.user.
  * @param {object} res The response object.
@@ -76,7 +76,7 @@ async function getMyClubs(req, res) {
     .sort({ name: 1 })
     .select("_id name campus description approved");
 
-  // One query loads every club's events at once, instead of one query per club.
+  // One query loads every club's events at once, instead of one query per club. Drafts are included here on purpose.
   const events = await Event.find({
     hostClub: { $in: clubs.map((club) => club._id) },
     dateTime: { $gte: new Date() },
@@ -84,9 +84,19 @@ async function getMyClubs(req, res) {
     .sort({ dateTime: 1 })
     .populate("hostClub", "_id name campus");
 
+  // An RSVP is a saved event, so one count per event tells the officer how many students would be affected by a delete.
+  const counts = await User.aggregate([
+    { $match: { savedEvents: { $in: events.map((event) => event._id) } } },
+    { $unwind: "$savedEvents" },
+    { $group: { _id: "$savedEvents", count: { $sum: 1 } } },
+  ]);
+  const rsvpCounts = new Map(counts.map((item) => [String(item._id), item.count]));
+
   const result = clubs.map((club) => ({
     ...club.toJSON(),
-    upcomingEvents: events.filter((event) => String(event.hostClub._id) === String(club._id)),
+    upcomingEvents: events
+      .filter((event) => String(event.hostClub._id) === String(club._id))
+      .map((event) => ({ ...event.toJSON(), rsvpCount: rsvpCounts.get(String(event._id)) ?? 0 })),
   }));
   return res.json(result);
 }
@@ -102,12 +112,12 @@ async function getDashboard(req, res) {
   const now = new Date();
   const { savedEvents, followedClubs } = req.user;
 
-  // Only upcoming events are shown, so past saves drop off the dashboard on their own.
+  // Only upcoming events are shown, so past saves drop off the dashboard on their own. Drafts are never shown.
   const [saved, fromFollowed, clubs] = await Promise.all([
-    Event.find({ _id: { $in: savedEvents }, dateTime: { $gte: now } })
+    Event.find({ _id: { $in: savedEvents }, dateTime: { $gte: now }, status: { $ne: "draft" } })
       .sort({ dateTime: 1 })
       .populate("hostClub", "_id name campus"),
-    Event.find({ hostClub: { $in: followedClubs }, dateTime: { $gte: now } })
+    Event.find({ hostClub: { $in: followedClubs }, dateTime: { $gte: now }, status: { $ne: "draft" } })
       .sort({ dateTime: 1 })
       .populate("hostClub", "_id name campus"),
     // The followed clubs are sent too, so the page can show each one with an Unfollow button.
@@ -118,7 +128,7 @@ async function getDashboard(req, res) {
 }
 
 /**
- * Adds an event to the logged in user's saved events.
+ * Adds an event to the logged in user's saved events, which the site calls their RSVPs.
  *
  * @param {object} req The incoming request, with the event id in req.params.eventId.
  * @param {object} res The response object.
@@ -130,9 +140,18 @@ async function saveEvent(req, res) {
     return res.status(400).json({ message: "Invalid event id" });
   }
 
-  // Saving an event that does not exist would leave a dangling id on the user, so it is checked first.
-  if (!(await Event.exists({ _id: eventId }))) {
+  // Saving an event that does not exist would leave a dangling id on the user, so it is checked first. Drafts cannot be saved yet.
+  const event = await Event.findOne({ _id: eventId, status: { $ne: "draft" } }).select("capacity");
+  if (!event) {
     return res.status(404).json({ message: "Event not found" });
+  }
+
+  // Other students' RSVPs are counted, so someone who already RSVP'd can click again without being told it is full.
+  if (event.capacity) {
+    const taken = await User.countDocuments({ savedEvents: eventId, _id: { $ne: req.user._id } });
+    if (taken >= event.capacity) {
+      return res.status(409).json({ message: "This event is full." });
+    }
   }
 
   // $addToSet makes saving twice harmless, so a double click never creates a duplicate.
