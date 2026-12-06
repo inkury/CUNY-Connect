@@ -18,10 +18,11 @@ import { useAuth } from '../context/AuthContext.jsx';
 import Icon from './Icon.jsx';
 
 // The pages that have dark styles. When a page gets dark styles, add its route here.
-// index.html uses the same pattern, so update it there too.
-const darkPages = /^\/$|^\/events\/[^/]+\/?$|^\/dashboard\/?$|^\/officer(\/.*)?$/;
+// index.html uses the same pattern, so update it there too. AuthLayout.jsx imports both of these, because the
+// Login and Signup pages have no Navbar to set the dark class for them.
+export const darkPages = /^\/$|^\/events\/[^/]+\/?$|^\/dashboard\/?$|^\/officer(\/.*)?$|^\/(login|signup|profile)\/?$/;
 // The localStorage key that remembers the choice, "dark" or "light". index.html reads the same key.
-const themeKey = 'theme';
+export const themeKey = 'theme';
 
 /**
  * Picks the starting theme. The site is light unless the user turned on dark mode with the toggle before.
