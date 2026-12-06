@@ -234,8 +234,13 @@ export default function Dashboard() {
   // Someone who has not saved or followed anything yet is treated as new, so they get the welcome message.
   const isNewUser = savedEvents.length === 0 && followedClubs.length === 0;
 
-  // Officers and admins get a shortcut to the officer pages, since students cannot use them.
-  const canManageEvents = user.role === "officer" || user.role === "admin";
+  // Each role gets a shortcut it can actually open, so admins go to club approvals, officers to their events, and students to starting a club.
+  const shortcut =
+    user.role === "admin"
+      ? { to: "/admin", label: "Club approvals" }
+      : user.role === "officer"
+        ? { to: "/officer", label: "Officer tools" }
+        : { to: "/officer/club", label: "Start a club" };
 
   return (
     <div className="flex flex-col gap-12">
@@ -247,9 +252,8 @@ export default function Dashboard() {
             {isNewUser ? "Your account is ready. Here’s how to get started." : "Here’s what’s happening in your CUNY world."}
           </p>
         </div>
-        {/* Officers get a shortcut to their tools. Students get a way to start a club, which is how they become officers. */}
-        <Link to={canManageEvents ? "/officer" : "/officer/club"} className="flex items-center gap-2 font-bold">
-          {canManageEvents ? "Officer tools" : "Start a club"}
+        <Link to={shortcut.to} className="flex items-center gap-2 font-bold">
+          {shortcut.label}
           <Icon name="chevron-right" />
         </Link>
       </div>
