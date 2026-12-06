@@ -2,9 +2,6 @@
   Signup page for CUNY-Connect, shown at /signup.
   This page lets a new user create an account.
   Owner: Person 1
-  TODO: Build the form with name, email, a campus dropdown, and password. Check required fields,
-  password length, and a matching confirmation, then call signup from useAuth and redirect on
-  success.
 */
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -14,10 +11,10 @@ import AuthLayout from '../components/AuthLayout.jsx';
 import FormError from '../components/FormError.jsx';
 
 const inputClass =
-  'mt-1.5 h-[42px] w-full rounded-[10px] border border-border bg-white px-3.5 text-[15px] text-ink placeholder:text-slate/70 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary-50';
-const labelClass = 'text-[13px] font-bold text-slate-600';
+  'mt-1.5 h-[42px] w-full rounded-[10px] border border-border dark:border-dark-border bg-white dark:bg-dark-surface px-3.5 text-[15px] text-ink dark:text-dark-ink placeholder:text-slate/70 dark:placeholder:text-dark-slate/70 focus:border-primary dark:focus:border-dark-link focus:outline-none focus:ring-2 focus:ring-primary-50 dark:focus:ring-dark-primary-50';
+const labelClass = 'text-[13px] font-bold text-slate-600 dark:text-dark-slate-600';
 const buttonClass =
-  'h-[42px] w-full cursor-pointer rounded-[10px] bg-primary text-[15px] font-bold text-white shadow-md shadow-primary/25 transition-colors hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-60';
+  'h-[42px] w-full cursor-pointer rounded-[10px] bg-primary dark:bg-dark-primary text-[15px] font-bold text-white shadow-md shadow-primary/25 transition-colors hover:bg-primary-dark dark:hover:bg-dark-primary/90 disabled:cursor-not-allowed disabled:opacity-60';
 
 
 /**
