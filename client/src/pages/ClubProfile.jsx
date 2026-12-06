@@ -20,22 +20,22 @@ function ClubProfileSkeleton() {
   return (
     <div className="-mx-4 -mt-6 motion-safe:animate-pulse md:-mx-8 md:-mt-10" aria-busy="true">
       <p className="sr-only">Loading club...</p>
-      <div className="bg-border px-4 py-10 md:px-8 md:py-12">
+      <div className="bg-border px-4 py-10 dark:bg-dark-border md:px-8 md:py-12">
         <div className="mx-auto flex max-w-275 items-center gap-5">
-          <div className="h-20 w-20 shrink-0 rounded-2xl bg-white/50" />
+          <div className="h-20 w-20 shrink-0 rounded-2xl bg-white/50 dark:bg-dark-surface/50" />
           <div className="flex-1">
-            <div className="h-4 w-48 max-w-full rounded bg-white/50" />
-            <div className="mt-3 h-10 w-96 max-w-full rounded bg-white/50" />
-            <div className="mt-3 h-4 w-120 max-w-full rounded bg-white/50" />
+            <div className="h-4 w-48 max-w-full rounded bg-white/50 dark:bg-dark-surface/50" />
+            <div className="mt-3 h-10 w-96 max-w-full rounded bg-white/50 dark:bg-dark-surface/50" />
+            <div className="mt-3 h-4 w-120 max-w-full rounded bg-white/50 dark:bg-dark-surface/50" />
           </div>
         </div>
       </div>
       <div className="mx-auto max-w-275 px-4 py-10 md:px-8">
-        <div className="h-8 w-40 rounded bg-border" />
-        <div className="mt-3 h-5 max-w-2xl rounded bg-border" />
+        <div className="h-8 w-40 rounded bg-border dark:bg-dark-border" />
+        <div className="mt-3 h-5 max-w-2xl rounded bg-border dark:bg-dark-border" />
         <div className="mt-12 grid grid-cols-1 gap-5 md:grid-cols-2">
-          <div className="h-105 rounded-2xl bg-border" />
-          <div className="h-105 rounded-2xl bg-border" />
+          <div className="h-105 rounded-2xl bg-border dark:bg-dark-border" />
+          <div className="h-105 rounded-2xl bg-border dark:bg-dark-border" />
         </div>
       </div>
     </div>
@@ -169,7 +169,7 @@ export default function ClubProfile() {
       <section className="bg-[linear-gradient(120deg,var(--color-primary-dark),var(--color-hero-end))] text-white">
         <div className="mx-auto flex max-w-275 flex-col gap-6 px-4 py-9 md:flex-row md:items-center md:gap-5 md:px-8 md:py-12">
           <div
-            className="grid h-20 w-20 shrink-0 place-items-center rounded-2xl bg-[#c9d8ff] font-heading text-[28px] font-bold text-ink"
+            className="grid h-20 w-20 shrink-0 place-items-center rounded-2xl bg-primary-50 font-heading text-[28px] font-bold text-primary dark:bg-dark-primary-50 dark:text-dark-link"
             aria-hidden="true"
           >
             {initials}
@@ -193,7 +193,7 @@ export default function ClubProfile() {
               onClick={toggleFollow}
               disabled={authLoading || followBusy}
               aria-pressed={following}
-              className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[10px] bg-white px-4 py-2.5 text-[14px] leading-5 font-bold text-primary shadow-sm transition-colors hover:bg-primary-50 disabled:cursor-not-allowed disabled:opacity-70"
+              className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[10px] bg-white px-4 py-2.5 text-[14px] leading-5 font-bold text-primary shadow-sm transition-colors hover:bg-primary-50 disabled:cursor-not-allowed disabled:opacity-70 dark:bg-dark-surface dark:text-dark-link dark:hover:bg-dark-primary-50"
             >
               <Icon name={following ? 'check' : 'plus'} size={17} />
               {followBusy ? 'Updating...' : following ? 'Unfollow club' : 'Follow club'}

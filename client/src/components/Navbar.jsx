@@ -20,7 +20,7 @@ import Icon from './Icon.jsx';
 // The pages that have dark styles. When a page gets dark styles, add its route here.
 // index.html uses the same pattern, so update it there too. AuthLayout.jsx imports both of these, because the
 // Login and Signup pages have no Navbar to set the dark class for them.
-export const darkPages = /^\/$|^\/events\/[^/]+\/?$|^\/dashboard\/?$|^\/officer(\/.*)?$|^\/(login|signup|profile)\/?$/;
+export const darkPages = /^\/$|^\/events\/[^/]+\/?$|^\/clubs\/[^/]+\/?$|^\/admin\/?$|^\/dashboard\/?$|^\/officer(\/.*)?$|^\/(login|signup|profile)\/?$/;
 // The localStorage key that remembers the choice, "dark" or "light". index.html reads the same key.
 export const themeKey = 'theme';
 
