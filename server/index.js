@@ -52,15 +52,19 @@ app.use(errorHandler);
 
 connectDB();
 
-const server = app.listen(PORT, () => {
-  console.log(`Server listening on http://localhost:${PORT}`);
-});
+if (!process.env.VERCEL) {
+  const server = app.listen(PORT, () => {
+    console.log(`Server listening on http://localhost:${PORT}`);
+  });
 
-// A clear message here saves time on macOS, where AirPlay Receiver often holds port 5000.
-server.on('error', (err) => {
-  if (err.code === 'EADDRINUSE') {
-    console.error(`Port ${PORT} is already in use. Set a different PORT in server/.env.`);
-    process.exit(1);
-  }
-  throw err;
-});
+  // A clear message here saves time on macOS, where AirPlay Receiver often holds port 5000.
+  server.on('error', (err) => {
+    if (err.code === 'EADDRINUSE') {
+      console.error(`Port ${PORT} is already in use. Set a different PORT in server/.env.`);
+      process.exit(1);
+    }
+    throw err;
+  });
+}
+
+module.exports = app;
