@@ -18,8 +18,8 @@ const Event = require("../models/Event");
 const DATA_DIR = path.join(__dirname, "data");
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-// These accounts exist only for testing and demos, so the shared password is written here on purpose.
-const DEMO_PASSWORD = "password123";
+// The demo password comes from server/.env, so the live site's demo logins are not written in the public repo.
+const DEMO_PASSWORD = process.env.DEMO_PASSWORD;
 const DEMO_USERS = [
   { name: "Demo Student", email: "student@cunyconnect.dev", campus: "Hunter", role: "student" },
   { name: "Demo Officer", email: "officer@cunyconnect.dev", campus: "Baruch", role: "officer" },
@@ -120,6 +120,9 @@ async function seed() {
   if (!uri || uri.includes("<")) {
     throw new Error("MONGO_URI is not set in server/.env, so there is no database to seed.");
   }
+  if (!DEMO_PASSWORD || DEMO_PASSWORD.length < 12) {
+    throw new Error("DEMO_PASSWORD in server/.env must be at least 12 characters.");
+  }
 
   const { clubs, events } = loadCampusData(DATA_DIR);
   const shiftedEvents = shiftDatesForward(events, new Date());
@@ -154,7 +157,7 @@ async function seed() {
   await student.save();
 
   console.log(`Seeded ${savedClubs.length} clubs, ${savedEvents.length} events, and ${DEMO_USERS.length} demo users.`);
-  console.log(`Demo logins use the password ${DEMO_PASSWORD}: ${DEMO_USERS.map((user) => user.email).join(", ")}`);
+  console.log(`Demo logins use DEMO_PASSWORD from server/.env: ${DEMO_USERS.map((user) => user.email).join(", ")}`);
 }
 
 // The helpers are exported so they can be tested without a database, and the seed only runs when called directly.
