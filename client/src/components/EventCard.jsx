@@ -70,7 +70,7 @@ export default function EventCard({ event }) {
             // -m-3 p-3 makes the tap area 44px without moving the icon.
             className={'-m-3 cursor-pointer p-3 transition-colors hover:text-primary dark:hover:text-dark-link ' + (saved ? 'text-primary dark:text-dark-link' : 'text-slate dark:text-dark-slate')}
             onClick={toggleSave}
-            aria-label={saved ? 'Unsave event' : 'Save event'}
+            aria-label={saved ? 'Cancel RSVP' : 'RSVP to this event'}
             aria-pressed={saved}
           >
             <Icon name={saved ? 'bookmark-filled' : 'bookmark'} size={20} />
@@ -88,7 +88,7 @@ export default function EventCard({ event }) {
 
         <p className="flex items-center gap-2 text-[14px] leading-5 text-slate dark:text-dark-slate">
           <Icon name="calendar" />
-          {formatEventDateTime(event.dateTime)}
+          {formatEventDateTime(event.dateTime, event.endDateTime)}
         </p>
         <p className="flex items-center gap-2 text-[14px] leading-5 text-slate dark:text-dark-slate">
           <Icon name="map-pin" />

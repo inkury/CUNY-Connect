@@ -3,7 +3,7 @@
   This page shows the full details of one event, loaded from GET /events/:id.
   Owner: Person 3
   It matches the Figma: the main card with the category banner, title, and description, and an info card with the
-  date, location, host club, and save button. On desktop the info card sits beside the main card; on phones it goes below.
+  date, location, host club, and RSVP button. On desktop the info card sits beside the main card; on phones it goes below.
   While loading it shows gray skeleton cards. Not found and errors show a centered message with buttons.
   The info card also links to Google Calendar and Google Maps, and has a Share event button.
 */
@@ -62,8 +62,8 @@ function getCalendarLink(event) {
   if (!event.title || Number.isNaN(start.getTime())) {
     return '';
   }
-  // Events only have a start time, so the calendar entry ends 1 hour after it starts.
-  const end = new Date(start.getTime() + 60 * 60 * 1000);
+  // Events without an end time get a calendar entry that ends 1 hour after it starts.
+  const end = event.endDateTime ? new Date(event.endDateTime) : new Date(start.getTime() + 60 * 60 * 1000);
   const place = [event.location, event.campus].filter(Boolean).join(', ');
   return (
     'https://calendar.google.com/calendar/render?action=TEMPLATE' +
@@ -140,7 +140,7 @@ export default function EventDetail() {
   // The page already has its own loading flag, so the auth one is renamed to authLoading.
   const { user, loading: authLoading } = useAuth();
   // The hook uses the id from the URL, so it can run before the event finishes loading.
-  const { saved, toggleSave } = useSaveEvent(id);
+  const { saved, toggleSave, saveError } = useSaveEvent(id);
   // Share button state: true for 2 seconds after the page link is copied, 
   // so the button can say "Link copied". It is state (not a plain variable) 
   // because changing it has to redraw the button with the new text and icon.
@@ -293,7 +293,7 @@ export default function EventDetail() {
             </span>
             <p className="min-w-0">
               <span className="block font-bold text-ink dark:text-dark-ink">{formatEventDate(event.dateTime)}</span>
-              <span className="mt-0.5 block">{formatEventTime(event.dateTime)}</span>
+              <span className="mt-0.5 block">{formatEventTime(event.dateTime, event.endDateTime)}</span>
               {calendarLink && (
                 <a href={calendarLink} target="_blank" rel="noopener noreferrer" className={infoLinkClass}>
                   Add to Google Calendar
@@ -332,41 +332,49 @@ export default function EventDetail() {
             </p>
           </div>
 
-          {saved ? (
+          {/* Only the host club's officers can open a draft, so they see a note instead of an RSVP button that would fail. */}
+          {event.status === 'draft' ? (
+            <p className="rounded-[11px] border border-border dark:border-dark-border bg-page dark:bg-dark-page px-4 py-3.5 text-[14px] leading-5 font-bold text-slate dark:text-dark-slate">
+              This is a draft, so students can’t see it or RSVP yet.
+            </p>
+          ) : saved ? (
             <>
               <p className="flex items-center gap-2.5 rounded-[11px] bg-success-50 dark:bg-dark-success-50 px-4 py-3.5 text-[14px] leading-5 font-bold text-success dark:text-dark-success">
                 <Icon name="check" size={20} />
-                Saved
+                You’re going
               </p>
               <Link to="/dashboard" className={buttonClass + ' border border-border dark:border-dark-border bg-white dark:bg-dark-surface text-primary dark:text-dark-link'}>
-                View saved events
+                View your RSVPs
               </Link>
               <p className={captionClass}>
-                It’s saved on your dashboard.{' '}
+                It’s on your dashboard.{' '}
                 <button
                   type="button"
                   className="relative cursor-pointer font-bold text-primary dark:text-dark-link after:absolute after:-inset-x-2 after:-inset-y-3.5 hover:text-primary-dark dark:hover:text-dark-ink"
                   onClick={toggleSave}
                 >
-                  Unsave
+                  Cancel RSVP
                 </button>
               </p>
             </>
           ) : (
             <>
-              {/* Guests who click Save are sent to the login page by the hook. */}
+              {/* Guests who click RSVP are sent to the login page by the hook. */}
               <button
                 type="button"
                 className={buttonClass + ' cursor-pointer bg-primary dark:bg-dark-primary text-white shadow-[0_8px_18px_var(--color-primary)] shadow-primary/25 hover:bg-primary-dark dark:hover:bg-dark-primary/90'}
                 onClick={toggleSave}
               >
-                Save event
+                RSVP to this event
               </button>
-              {!authLoading && !user && <p className={captionClass}>Sign in to save events.</p>}
+              {!authLoading && !user && <p className={captionClass}>Sign in with your CUNY email to RSVP.</p>}
             </>
           )}
 
-          {/* The Share event button, outlined like "View saved events". It sits outside the saved / not saved check
+          {saveError && <p role="alert" className="text-center text-[12px] leading-4 font-bold text-red-700 dark:text-red-400">{saveError}</p>}
+          {event.capacity && <p className={captionClass}>Room for {event.capacity} students.</p>}
+
+          {/* The Share event button, outlined like "View your RSVPs". It sits outside the saved / not saved check
               above, so guests and logged-in users both see it. The icon and text swap to a check and "Link copied"
               while `copied` is true. aria-live="polite" makes screen readers read the new text out when it changes. */}
           <button

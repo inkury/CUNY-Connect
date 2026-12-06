@@ -76,6 +76,7 @@ router.get('/:id', async (req, res) => {
   const upcomingEvents = await Event.find({
     hostClub: club._id,
     dateTime: { $gte: new Date() },
+    status: { $ne: 'draft' },
   })
     .sort({ dateTime: 1 })
     .populate('hostClub', populatedHostClub);

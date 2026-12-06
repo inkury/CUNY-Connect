@@ -56,9 +56,9 @@ function SectionHeader({ title, subtitle, linkTo, linkLabel }) {
 }
 
 /**
- * Renders the empty Saved events card from the Figma: an icon, a heading, a line of text, and a Browse events button.
+ * Renders the empty Your RSVPs card from the Figma, with an icon, a heading, a line of text, and a Browse events button.
  *
- * @returns {JSX.Element} The empty saved events card.
+ * @returns {JSX.Element} The empty RSVPs card.
  */
 function SavedEmptyState() {
   return (
@@ -66,8 +66,8 @@ function SavedEmptyState() {
       <span className="grid h-14 w-14 place-items-center rounded-full bg-primary-50 dark:bg-dark-primary-50 text-primary dark:text-dark-link">
         <Icon name="calendar" size={26} />
       </span>
-      <h3>No saved events yet</h3>
-      <p className="max-w-115">Events you save will show up here with the date, time and location.</p>
+      <h3>No RSVPs yet</h3>
+      <p className="max-w-115">Events you RSVP to will show up here with the date, time and location.</p>
       <Link to="/" className={primaryButtonClass}>
         Browse events
       </Link>
@@ -156,7 +156,7 @@ function DashboardSkeleton() {
 /**
  * Renders the logged-in user's dashboard.
  *
- * @returns {JSX.Element} The greeting, saved events, and events from followed clubs.
+ * @returns {JSX.Element} The greeting, RSVPs, and events from followed clubs.
  */
 export default function Dashboard() {
   const { user, loading: authLoading } = useAuth();
@@ -165,7 +165,7 @@ export default function Dashboard() {
   const [error, setError] = useState("");
   const [reloadCount, setReloadCount] = useState(0);
 
-  // Saving or unsaving a card changes user.savedEvents, so watching it keeps the Saved events section in sync.
+  // Saving or unsaving a card changes user.savedEvents, so watching it keeps the Your RSVPs section in sync.
   const savedKey = (user?.savedEvents ?? []).join(",");
   const followedKey = (user?.followedClubs ?? []).join(",");
 
@@ -205,7 +205,7 @@ export default function Dashboard() {
 
   if (!user) {
     return (
-      <StatusBlock icon="users" title="Log in to see your dashboard" message="Your saved events and clubs you follow show up here.">
+      <StatusBlock icon="users" title="Log in to see your dashboard" message="Your RSVPs and the clubs you follow show up here.">
         <Link to="/login" className={primaryButtonClass}>
           Log in
         </Link>
@@ -260,8 +260,8 @@ export default function Dashboard() {
 
       <section>
         <SectionHeader
-          title="Saved events"
-          subtitle="Events you’ve saved."
+          title="Your RSVPs"
+          subtitle="Events you’re going to."
           linkTo={savedEvents.length > 0 ? "/" : undefined}
           linkLabel="Explore more"
         />
