@@ -13,5 +13,5 @@
  * @returns {JSX.Element} The page heading for now.
  */
 export default function AdminClubs() {
-  return <h1>AdminClubs</h1>;
+  return <h1 className="text-ink dark:text-dark-ink">AdminClubs</h1>;
 }
